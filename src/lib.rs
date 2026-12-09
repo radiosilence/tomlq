@@ -7,7 +7,8 @@ pub struct PatternNotFound {
     pub pattern: String,
 }
 
-/// Follows a dotted path (`package.version`) into `value`. An empty pattern,
+/// Follows a dotted path (`package.version`) into `value`; a numeric segment
+/// indexes an array (`bin.0.name`). An empty pattern,
 /// or `.`, returns the whole value.
 pub fn extract_pattern<'a>(value: &'a Value, pattern: &str) -> Result<&'a Value, PatternNotFound> {
     let pattern = pattern.trim_start_matches('.');
@@ -16,7 +17,10 @@ pub fn extract_pattern<'a>(value: &'a Value, pattern: &str) -> Result<&'a Value,
     }
     pattern
         .split('.')
-        .try_fold(value, |acc, key| acc.get(key))
+        .try_fold(value, |acc, key| match acc {
+            Value::Array(items) => key.parse::<usize>().ok().and_then(|i| items.get(i)),
+            _ => acc.get(key),
+        })
         .ok_or_else(|| PatternNotFound {
             pattern: pattern.to_string(),
         })
@@ -59,6 +63,25 @@ mod tests {
         let doc = doc();
         assert_eq!(extract_pattern(&doc, "").unwrap(), &doc);
         assert_eq!(extract_pattern(&doc, ".").unwrap(), &doc);
+    }
+
+    #[test]
+    fn numeric_segment_indexes_arrays() {
+        let doc: Value = toml::from_str(
+            r#"
+            [[bin]]
+            name = "a"
+            [[bin]]
+            name = "b"
+            "#,
+        )
+        .unwrap();
+        assert_eq!(
+            extract_pattern(&doc, "bin.1.name").unwrap(),
+            &Value::String("b".to_string())
+        );
+        assert!(extract_pattern(&doc, "bin.2.name").is_err());
+        assert!(extract_pattern(&doc, "bin.x").is_err());
     }
 
     #[test]

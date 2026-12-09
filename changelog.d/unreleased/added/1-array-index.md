@@ -1,0 +1,1 @@
+- **Numeric path segments index arrays.** `tq -f Cargo.toml bin.0.name` reads the first `[[bin]]` table.

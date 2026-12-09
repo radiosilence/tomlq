@@ -22,7 +22,7 @@ tq -o json -p -f Cargo.toml features  # as indented JSON
 cat config.json | tq -i json server.port
 ```
 
-The pattern is a dotted path from the root; `.` is the whole document. Without `-f`, `tq` reads standard input. `-r` prints a string without its quotes and escapes, which is what a shell variable wants. A missing key exits non-zero.
+The pattern is a dotted path from the root, with a number indexing an array (`bin.0.name`); `.` is the whole document. Without `-f`, `tq` reads standard input. `-r` prints a string without its quotes and escapes, which is what a shell variable wants. A missing key exits non-zero.
 
 Building with `--features syntax-highlighting` colours the output through bat; it is off by default because it adds several megabytes of syntax definitions to the binary.
 
