@@ -8,8 +8,8 @@ pub struct PatternNotFound {
 }
 
 /// Follows a dotted path (`package.version`) into `value`; a numeric segment
-/// indexes an array (`bin.0.name`). An empty pattern,
-/// or `.`, returns the whole value.
+/// indexes an array (`bin.0.name`). An empty pattern, or `.`, returns the
+/// whole value.
 pub fn extract_pattern<'a>(value: &'a Value, pattern: &str) -> Result<&'a Value, PatternNotFound> {
     let pattern = pattern.trim_start_matches('.');
     if pattern.is_empty() {
