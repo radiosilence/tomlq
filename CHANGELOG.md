@@ -24,4 +24,4 @@
 
 ### Internal
 
-- **mise tasks and a new CI.** `mise run check` runs what CI runs; CI ends in a single `Checks` status, and a version bump merged to main publishes static Linux and macOS binaries to a GitHub release, which `mise use github:radiosilence/tomlq` installs. Releases are opened with `mise run release`. Every dependency is on its latest major, on edition 2024.
+- **mise tasks and a new CI/CD.** `mise run check` runs what CI does bar the advisory audit; CI ends in a single `Checks` status, and a version bump merged to main publishes static Linux and macOS binaries to a GitHub release, which `mise use github:radiosilence/tomlq` installs. Releases are opened with `mise run release`. Every dependency is on its latest major, on edition 2024.

@@ -24,6 +24,6 @@ mise run check            # what CI checks, bar the audit
 mise run release minor    # opens the release pull request
 ```
 
-CI (`.github/workflows/ci.yml`) ends in `Checks`, the only status a ruleset should require, and runs weekly for the advisory audit. A push to main that changes the version builds the binaries and creates the GitHub release that `mise use github:radiosilence/tomlq` installs.
+CI (`.github/workflows/ci-cd.yml`) ends in `Checks`, the only status a ruleset should require, and runs weekly for the advisory audit. A push to main that changes the version builds the binaries and creates the GitHub release that `mise use github:radiosilence/tomlq` installs.
 
 Unlike the workspace's other binaries, releases are not published to crates.io (the tomlq name belongs to another project), the macOS builds are not signed or notarised, and there is no Homebrew formula: mise downloads outside a browser, so Gatekeeper's quarantine does not apply, and an archived tool does not warrant the signing secrets.

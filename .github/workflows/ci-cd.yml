@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD
 
 # Ends in `Checks`, the one status a ruleset should require: it passes when
 # every job before it passed or was skipped, so jobs can be added or renamed
