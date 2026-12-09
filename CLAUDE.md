@@ -1,6 +1,6 @@
 # tomlq
 
-`tq`, a small CLI that reads a value out of a TOML (or JSON) document by its dotted path. The repository is archived: yq reads and writes TOML with jq's expression language and supersedes it. Changes are limited to keeping it building.
+`tq`, a small CLI that reads a value out of a TOML (or JSON) document by its dotted path. yq reads and writes TOML with jq's expression language and supersedes it, so the repository is archived between changes. It takes fixes and small conveniences to the path lookup; anything closer to a query language belongs in yq.
 
 ## Layout
 
@@ -20,8 +20,10 @@
 ## Check and release
 
 ```sh
-mise run check            # fmt --check, clippy -D warnings, tests
+mise run check            # what CI checks, bar the audit
 mise run release minor    # opens the release pull request
 ```
 
-CI (`.github/workflows/ci.yml`) ends in `Checks`, the only status a ruleset should require. A push to main that changes the version builds the binaries and creates the GitHub release; the crate is not published to crates.io, where the tomlq name belongs to another project.
+CI (`.github/workflows/ci.yml`) ends in `Checks`, the only status a ruleset should require, and runs weekly for the advisory audit. A push to main that changes the version builds the binaries and creates the GitHub release that `mise use github:radiosilence/tomlq` installs.
+
+Unlike the workspace's other binaries, releases are not published to crates.io (the tomlq name belongs to another project), the macOS builds are not signed or notarised, and there is no Homebrew formula: mise downloads outside a browser, so Gatekeeper's quarantine does not apply, and an archived tool does not warrant the signing secrets.

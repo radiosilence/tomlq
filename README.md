@@ -48,7 +48,7 @@ jobs:
 ## Development
 
 ```sh
-mise run check   # fmt --check, clippy -D warnings, tests
+mise run check   # what CI checks, bar the audit
 mise run fmt
 ```
 

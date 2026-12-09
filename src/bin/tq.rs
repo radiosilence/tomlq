@@ -1,11 +1,12 @@
 use std::{fs, io, path::PathBuf};
 
+use anyhow::Context;
 use clap::Parser;
 use toml::Value;
 
 /// Read a value out of a TOML (or JSON) document by its dotted path.
 #[derive(Parser, Debug)]
-#[command(version, about)]
+#[command(version)]
 struct Cli {
     /// Dotted path to the value, such as `package.version`; `.` is the whole document
     pattern: String,
@@ -45,7 +46,9 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     let input = match &cli.file {
-        Some(path) => fs::read_to_string(path)?,
+        Some(path) => {
+            fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?
+        }
         None => io::read_to_string(io::stdin())?,
     };
     let document: Value = match cli.input {
@@ -60,10 +63,10 @@ fn main() -> anyhow::Result<()> {
     }
 
     let output = match (cli.output, value) {
-        (Format::Toml, Value::Table(table)) => toml::to_string(table)?,
+        (Format::Toml, Value::Table(table)) if !table.is_empty() => toml::to_string(table)?,
         (Format::Toml, value) => value.to_string(),
-        (Format::Json, value) if cli.pretty => serde_json::to_string_pretty(value)?,
-        (Format::Json, value) => serde_json::to_string(value)?,
+        (Format::Json, value) if cli.pretty => serde_json::to_string_pretty(&to_json(value))?,
+        (Format::Json, value) => serde_json::to_string(&to_json(value))?,
     };
     let output = output.trim_end();
 
@@ -89,4 +92,21 @@ fn main() -> anyhow::Result<()> {
 
     println!("{output}");
     Ok(())
+}
+
+/// JSON has no datetimes and no NaN or infinity, so those become the strings
+/// TOML writes for them; serde would otherwise give toml's internal datetime
+/// wrapper and `null`.
+fn to_json(value: &Value) -> serde_json::Value {
+    match value {
+        Value::String(s) => s.clone().into(),
+        Value::Integer(i) => (*i).into(),
+        Value::Float(f) => {
+            serde_json::Number::from_f64(*f).map_or_else(|| value.to_string().into(), Into::into)
+        }
+        Value::Boolean(b) => (*b).into(),
+        Value::Datetime(d) => d.to_string().into(),
+        Value::Array(items) => items.iter().map(to_json).collect(),
+        Value::Table(table) => table.iter().map(|(k, v)| (k.clone(), to_json(v))).collect(),
+    }
 }

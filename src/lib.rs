@@ -18,12 +18,20 @@ pub fn extract_pattern<'a>(value: &'a Value, pattern: &str) -> Result<&'a Value,
     pattern
         .split('.')
         .try_fold(value, |acc, key| match acc {
-            Value::Array(items) => key.parse::<usize>().ok().and_then(|i| items.get(i)),
+            Value::Array(items) => index(key).and_then(|i| items.get(i)),
             _ => acc.get(key),
         })
         .ok_or_else(|| PatternNotFound {
             pattern: pattern.to_string(),
         })
+}
+
+/// A segment indexes an array only when written as a plain decimal: `0`, `12`,
+/// not `+1` or `01`, which `usize::from_str` would accept.
+fn index(segment: &str) -> Option<usize> {
+    let plain = segment.bytes().all(|b| b.is_ascii_digit())
+        && (segment == "0" || !segment.starts_with('0'));
+    if plain { segment.parse().ok() } else { None }
 }
 
 #[cfg(test)]
@@ -82,6 +90,9 @@ mod tests {
         );
         assert!(extract_pattern(&doc, "bin.2.name").is_err());
         assert!(extract_pattern(&doc, "bin.x").is_err());
+        assert!(extract_pattern(&doc, "bin.+1").is_err());
+        assert!(extract_pattern(&doc, "bin.01").is_err());
+        assert!(extract_pattern(&doc, "bin.").is_err());
     }
 
     #[test]

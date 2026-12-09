@@ -1,1 +1,1 @@
-- **Tables print as TOML documents.** `tq -f Cargo.toml dependencies` prints one `key = value` line per entry instead of a single inline table, and keys keep the document's order.
+- **Tables print as TOML documents.** `tq -f Cargo.toml dependencies` prints the table as it would appear in a file, its plain values first and each nested table as a `[section]`, instead of as one inline table. An empty table still prints `{}`.
