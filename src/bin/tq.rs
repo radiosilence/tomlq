@@ -1,152 +1,112 @@
+use std::{fs, io, path::PathBuf};
+
+use anyhow::Context;
 use clap::Parser;
-use serde::ser::Serialize;
-use std::{
-    fs::File,
-    io::{self, Read},
-    path::PathBuf,
-};
-use toml::{ser::ValueSerializer, Value};
+use toml::Value;
 
+/// Read a value out of a TOML (or JSON) document by its dotted path.
 #[derive(Parser, Debug)]
-#[command(author, version, about, long_about = None)]
+#[command(version)]
 struct Cli {
-    /// The TOML File to read. Omit this flag to read from STDIN
-    #[arg(short, long)]
-    pub file: Option<PathBuf>,
+    /// Dotted path to the value, such as `package.version`; `.` is the whole document
+    pattern: String,
 
-    /// The output type. Default is TOML, but supports outputting in different formats.
+    /// File to read; standard input when omitted
+    #[arg(short, long)]
+    file: Option<PathBuf>,
+
+    /// Format of the input
     #[arg(short, long, default_value = "toml")]
-    pub output: Format,
+    input: Format,
 
-    /// Should the output be raw? Only applies to TOML output.
-    #[arg(short, long)]
-    pub raw: bool,
-
-    /// The input type. Default is TOML, but supports inputting in different formats. If the input
-    /// is JSON, it will be converted to TOML. So there is an overhead of using JSON input.
+    /// Format of the output
     #[arg(short, long, default_value = "toml")]
-    pub input: Format,
+    output: Format,
 
-    /// Should "pretty" printing be used? Only applies to JSON output.
-    #[cfg(feature = "json")]
+    /// Print a string without quotes or escapes
     #[arg(short, long)]
-    pub pretty: bool,
+    raw: bool,
 
-    /// Field to read from the TOML file
-    pub pattern: String,
+    /// Indent JSON output
+    #[arg(short, long)]
+    pretty: bool,
 
     #[cfg(feature = "syntax-highlighting")]
     #[arg(short, long, default_value = "auto")]
-    pub color: clap::ColorChoice,
+    color: clap::ColorChoice,
 }
 
-#[derive(Default, Debug, Copy, Clone, clap::ValueEnum)]
+#[derive(Debug, Copy, Clone, clap::ValueEnum)]
 enum Format {
-    #[default]
     Toml,
-
-    #[cfg(feature = "json")]
     Json,
 }
 
 fn main() -> anyhow::Result<()> {
-    let app = Cli::parse();
+    let cli = Cli::parse();
 
-    #[cfg(feature = "syntax-highlighting")]
-    match app.color {
-        // console will by default respect certain environment variables for color output,
-        // in addition to checking if the standard output is a TTY.
-        clap::ColorChoice::Auto => {}
-        clap::ColorChoice::Never => console::set_colors_enabled(false),
-        clap::ColorChoice::Always => console::set_colors_enabled(true),
+    let input = match &cli.file {
+        Some(path) => {
+            fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?
+        }
+        None => io::read_to_string(io::stdin())?,
+    };
+    let document: Value = match cli.input {
+        Format::Toml => toml::from_str(&input)?,
+        Format::Json => serde_json::from_str(&input)?,
+    };
+    let value = tq::extract_pattern(&document, &cli.pattern)?;
+
+    if let (true, Value::String(s)) = (cli.raw, value) {
+        println!("{s}");
+        return Ok(());
     }
 
-    // Get a reader over the input to tq.
-    let mut reader: Box<dyn Read> = match &app.file {
-        Some(path) => Box::new(File::open(path)?),
-        None => Box::new(io::stdin()),
+    let output = match (cli.output, value) {
+        (Format::Toml, Value::Table(table)) if !table.is_empty() => toml::to_string(table)?,
+        (Format::Toml, value) => value.to_string(),
+        (Format::Json, value) if cli.pretty => serde_json::to_string_pretty(&to_json(value))?,
+        (Format::Json, value) => serde_json::to_string(&to_json(value))?,
     };
-
-    let mut input_string = String::new();
-    reader.read_to_string(&mut input_string)?;
-
-    let input_string = match app.input {
-        Format::Toml => input_string,
-        #[cfg(feature = "json")]
-        Format::Json => {
-            if let Ok(json_value) = serde_json::from_str::<toml::Value>(&input_string) {
-                // If the input is JSON, convert it to TOML
-                toml::to_string(&json_value)?
-            } else {
-                input_string
-            }
-        }
-    };
-    let toml_value: toml::Value = toml::from_str(&input_string)?;
-
-    let result: &Value = tq::extract_pattern(&toml_value, &app.pattern)?;
-
-    #[cfg(feature = "json")]
-    let pretty = app.pretty;
-
-    #[cfg(not(feature = "json"))]
-    let pretty = false;
-
-    // Generate a string to print
-    let output = match (app.output, pretty) {
-        (Format::Toml, _) => {
-            let mut output = String::new();
-            let serializer = ValueSerializer::new(&mut output);
-            result.serialize(serializer)?;
-            output
-        }
-
-        #[cfg(feature = "json")]
-        (Format::Json, false) => serde_json::to_string(result)?,
-
-        #[cfg(feature = "json")]
-        (Format::Json, true) => serde_json::to_string_pretty(result)?,
-    };
+    let output = output.trim_end();
 
     #[cfg(feature = "syntax-highlighting")]
-    if !app.raw {
-        // If the syntax-highlighting crate feature is enabled, use `bat`'s pretty printing system to print with
-        // highlighting. This will not restructure code/lines, and does not override the --pretty flag.
-        let mut pretty_printer = bat::PrettyPrinter::new();
-
-        pretty_printer
+    if !cli.raw {
+        match cli.color {
+            clap::ColorChoice::Auto => {}
+            clap::ColorChoice::Never => console::set_colors_enabled(false),
+            clap::ColorChoice::Always => console::set_colors_enabled(true),
+        }
+        let language = match cli.output {
+            Format::Toml => "toml",
+            Format::Json => "json",
+        };
+        let output = format!("{output}\n");
+        bat::PrettyPrinter::new()
             .colored_output(console::colors_enabled())
-            .grid(false)
-            .rule(false)
-            .line_numbers(false);
-
-        match app.output {
-            Format::Toml => {
-                pretty_printer
-                    .language("toml")
-                    .input_from_bytes(output.as_bytes())
-                    .print()?;
-            }
-
-            #[cfg(feature = "json")]
-            Format::Json => {
-                pretty_printer
-                    .language("json")
-                    .input_from_bytes(output.as_bytes())
-                    .print()?;
-            }
-        }
-    } else {
-        println!("{}", output.trim_matches('"'));
+            .language(language)
+            .input_from_bytes(output.as_bytes())
+            .print()?;
+        return Ok(());
     }
 
-    // If there is not syntax highlighting, just print normally.
-    #[cfg(not(feature = "syntax-highlighting"))]
-    if !app.raw {
-        println!("{output}");
-    } else {
-        println!("{}", output.trim_matches('"'));
-    }
-
+    println!("{output}");
     Ok(())
+}
+
+/// JSON has no datetimes and no NaN or infinity, so those become the strings
+/// TOML writes for them; serde would otherwise give toml's internal datetime
+/// wrapper and `null`.
+fn to_json(value: &Value) -> serde_json::Value {
+    match value {
+        Value::String(s) => s.clone().into(),
+        Value::Integer(i) => (*i).into(),
+        Value::Float(f) => {
+            serde_json::Number::from_f64(*f).map_or_else(|| value.to_string().into(), Into::into)
+        }
+        Value::Boolean(b) => (*b).into(),
+        Value::Datetime(d) => d.to_string().into(),
+        Value::Array(items) => items.iter().map(to_json).collect(),
+        Value::Table(table) => table.iter().map(|(k, v)| (k.clone(), to_json(v))).collect(),
+    }
 }

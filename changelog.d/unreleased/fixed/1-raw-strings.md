@@ -1,0 +1,1 @@
+- **`-r` prints the string itself.** It printed the quoted TOML form with the outer quotes trimmed, so escapes such as `\"` and `\n` came out literally.

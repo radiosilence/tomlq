@@ -1,0 +1,1 @@
+- **JSON input is parsed as JSON.** `-i json` no longer falls back to reading the input as TOML when it is not valid JSON; it reports the JSON error.

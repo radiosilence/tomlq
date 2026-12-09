@@ -1,0 +1,1 @@
+- **JSON output is always built in.** The `json` feature is gone; `-o json` and `-p` are part of every build.

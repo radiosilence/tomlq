@@ -1,0 +1,1 @@
+- **JSON output writes datetimes and non-finite floats as strings.** A TOML datetime came out as toml's internal `{"$__toml_private_datetime": …}` wrapper, and `nan` and `inf` as `null`.

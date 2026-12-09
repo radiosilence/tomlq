@@ -1,0 +1,1 @@
+- **`load_toml_from_file`, the `color` feature and the cargo-binstall metadata.** The library is `extract_pattern` and its `PatternNotFound` error; read files with `toml::from_str`.
