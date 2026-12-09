@@ -1,0 +1,1 @@
+- **Tables print as TOML documents.** `tq -f Cargo.toml dependencies` prints one `key = value` line per entry instead of a single inline table, and keys keep the document's order.
